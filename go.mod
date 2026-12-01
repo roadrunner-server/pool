@@ -7,7 +7,7 @@ toolchain go1.27.4
 require (
 	github.com/roadrunner-server/errors v1.6.0
 	github.com/roadrunner-server/events v1.1.0
-	github.com/roadrunner-server/goridge/v4 v4.0.0
+	github.com/roadrunner-server/goridge/v4 v4.0.1
 	github.com/shirou/gopsutil v3.21.11+incompatible
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/sync v0.25.0
