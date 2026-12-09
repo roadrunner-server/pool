@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 (2026-12-09)
+
+### 🎯 Core
+
+- ✨ **Worker stderr logger**: Add `worker.WithStderrLog`, `pool.NewPoolAllocator` trailing `worker.Options`, and `static_pool.WithStderrLogger` to route worker standard error output separately from internal pool logs. Falls back to the main logger when unset or `nil`. See [PR #83](https://github.com/roadrunner-server/pool/pull/83) and [roadrunner#2423](https://github.com/roadrunner-server/roadrunner/issues/2423).
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/goridge/v4` to `v4.0.2`, `golang.org/x/sys` to `v0.51.0`, and the Go toolchain in `go.mod` to `go1.27.5`.
+
 ## 2.0.1 (2026-12-01)
 
 ### 🎯 Core
