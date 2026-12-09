@@ -15,6 +15,13 @@ func TestWithLogger_SetsLogger(t *testing.T) {
 	assert.Equal(t, logger, p.log)
 }
 
+func TestWithStderrLogger_SetsLogger(t *testing.T) {
+	logger := slog.New(slog.DiscardHandler)
+	p := &Pool{cfg: &pool.Config{}}
+	WithStderrLogger(logger)(p)
+	assert.Equal(t, logger, p.stderrLog)
+}
+
 func TestWithQueueSize_SetsMaxQueueSize(t *testing.T) {
 	p := &Pool{cfg: &pool.Config{}}
 	WithQueueSize(42)(p)

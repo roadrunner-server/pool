@@ -26,8 +26,9 @@ import (
 // Process - supervised process with api over goridge.Relay.
 type Process struct {
 	// created indicates at what time Process has been created.
-	created time.Time
-	log     *slog.Logger
+	created   time.Time
+	log       *slog.Logger
+	stderrLog *slog.Logger
 
 	// calculated maximum value with jitter
 	maxExecs uint64
@@ -98,6 +99,7 @@ func InitBaseWorker(cmd *exec.Cmd, options ...Options) (*Process, error) {
 	}
 
 	w.log = cmp.Or(w.log, slog.Default())
+	w.stderrLog = cmp.Or(w.stderrLog, w.log)
 
 	w.fsm = fsm.NewFSM(fsm.StateInactive, w.log)
 
@@ -446,7 +448,7 @@ func (w *Process) Kill() error {
 // Worker stderr
 func (w *Process) Write(p []byte) (int, error) {
 	// unsafe to use utils.AsString
-	w.log.Info(string(p))
+	w.stderrLog.Info(string(p))
 	return len(p), nil
 }
 

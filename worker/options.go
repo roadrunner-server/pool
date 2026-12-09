@@ -17,6 +17,14 @@ func WithLog(z *slog.Logger) Options {
 	}
 }
 
+// WithStderrLog sets a dedicated logger for worker stderr output.
+// When unset or nil, stderr output uses the main worker logger.
+func WithStderrLog(z *slog.Logger) Options {
+	return func(p *Process) {
+		p.stderrLog = z
+	}
+}
+
 func WithMaxExecs(maxExecs uint64) Options {
 	return func(p *Process) {
 		percent := rand.Uint64N(maxExecsPercentJitter) //nolint:gosec // This value only sets the worker restart limit.
