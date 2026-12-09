@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/roadrunner-server/pool/compare/v2.0.1...v2.1.0) (2026-12-09)
+
+
+### Features
+
+* **worker:** support dedicated stderr logger ([#83](https://github.com/roadrunner-server/pool/issues/83)) ([95991b1](https://github.com/roadrunner-server/pool/commit/95991b13b02366dcca210402987f792fbc0b1f18))
+
 ## 2.0.1 (2026-12-01)
 
 ### 🎯 Core
