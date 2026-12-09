@@ -3,17 +3,17 @@ package static_pool
 import (
 	"context"
 	l "log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 	"unsafe"
-
-	"log/slog"
 
 	"github.com/roadrunner-server/errors"
 	"github.com/roadrunner-server/pool/v2/fsm"
@@ -1384,4 +1384,157 @@ func Test_StaticPool_DestroyAbortsInflightSpawn(t *testing.T) {
 	assert.Eventually(t, func() bool {
 		return len(newChildren(t, before)) == 0
 	}, time.Second*5, time.Millisecond*250, "the aborted spawn must be reaped")
+}
+
+type poolLogEntry struct {
+	level slog.Level
+	msg   string
+}
+
+type poolTestLogHandler struct {
+	mu      sync.Mutex
+	entries []poolLogEntry
+}
+
+func (h *poolTestLogHandler) Enabled(context.Context, slog.Level) bool { return true }
+
+func (h *poolTestLogHandler) Handle(_ context.Context, r slog.Record) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.entries = append(h.entries, poolLogEntry{level: r.Level, msg: r.Message})
+	return nil
+}
+
+func (h *poolTestLogHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+
+func (h *poolTestLogHandler) WithGroup(string) slog.Handler { return h }
+
+func (h *poolTestLogHandler) countMessage(substr string, level slog.Level) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	count := 0
+	for _, entry := range h.entries {
+		if entry.level == level && strings.Contains(entry.msg, substr) {
+			count++
+		}
+	}
+	return count
+}
+
+func (h *poolTestLogHandler) hasMessage(substr string, level slog.Level) bool {
+	return h.countMessage(substr, level) > 0
+}
+
+func (h *poolTestLogHandler) hasAnyMessage(substr string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, entry := range h.entries {
+		if strings.Contains(entry.msg, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+func Test_StderrLoggerRouting(t *testing.T) {
+	const (
+		stderrMsg1   = "worker-stderr-1"
+		stderrMsg2   = "worker-stderr-2"
+		allocatedMsg = "worker is allocated"
+		destroyMsg   = "destroy signal received"
+	)
+
+	cases := []struct {
+		name              string
+		useStderrLogger   bool
+		nilStderrLogger   bool
+		expectInStderrLog bool
+	}{
+		{
+			name:              "dedicated stderr logger on initial spawn and respawn",
+			useStderrLogger:   true,
+			expectInStderrLog: true,
+		},
+		{
+			name:              "fallback when stderr logger omitted",
+			useStderrLogger:   false,
+			expectInStderrLog: false,
+		},
+		{
+			name:              "fallback when stderr logger is nil",
+			useStderrLogger:   true,
+			nilStderrLogger:   true,
+			expectInStderrLog: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mainHandler := &poolTestLogHandler{}
+			mainLog := slog.New(mainHandler)
+
+			stderrHandler := &poolTestLogHandler{}
+			stderrLog := slog.New(stderrHandler)
+
+			var opts []Options
+			if tc.useStderrLogger {
+				if tc.nilStderrLogger {
+					opts = append(opts, WithStderrLogger(nil))
+				} else {
+					opts = append(opts, WithStderrLogger(stderrLog))
+				}
+			}
+
+			p, err := NewPool(
+				t.Context(),
+				func([]string) *exec.Cmd {
+					return exec.Command("php", "../../tests/client.php", "stderr", "pipes")
+				},
+				pipe.NewPipeFactory(mainLog),
+				&pool.Config{
+					NumWorkers:      1,
+					MaxJobs:         1,
+					AllocateTimeout: 10 * time.Second,
+					DestroyTimeout:  10 * time.Second,
+				},
+				mainLog,
+				opts...,
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { p.Destroy(context.Background()) })
+
+			for _, body := range []string{stderrMsg1, stderrMsg2} {
+				respCh, execErr := p.Exec(t.Context(), &payload.Payload{Body: []byte(body)}, make(chan struct{}))
+				require.NoError(t, execErr)
+				resp := <-respCh
+				require.NoError(t, resp.Error())
+				assert.Equal(t, []byte("ok"), resp.Body())
+			}
+
+			// Wait for the respawn after MaxJobs=1 and stderr pipe reads before destroying the pool.
+			require.Eventually(t, func() bool {
+				target := mainHandler
+				if tc.expectInStderrLog {
+					target = stderrHandler
+				}
+				return mainHandler.countMessage(allocatedMsg, slog.LevelDebug) >= 2 &&
+					target.hasMessage(stderrMsg1, slog.LevelInfo) &&
+					target.hasMessage(stderrMsg2, slog.LevelInfo)
+			}, 10*time.Second, 10*time.Millisecond)
+
+			p.Destroy(t.Context())
+
+			if tc.expectInStderrLog {
+				assert.False(t, mainHandler.hasAnyMessage(stderrMsg1))
+				assert.False(t, mainHandler.hasAnyMessage(stderrMsg2))
+			} else {
+				assert.False(t, stderrHandler.hasAnyMessage(stderrMsg1))
+				assert.False(t, stderrHandler.hasAnyMessage(stderrMsg2))
+			}
+
+			assert.True(t, mainHandler.hasMessage(destroyMsg, slog.LevelInfo))
+			assert.False(t, stderrHandler.hasAnyMessage(allocatedMsg))
+			assert.False(t, stderrHandler.hasAnyMessage(destroyMsg))
+		})
+	}
 }

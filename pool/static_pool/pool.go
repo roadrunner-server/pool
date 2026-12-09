@@ -30,6 +30,8 @@ type Pool struct {
 	cfg *pool.Config
 	// logger
 	log *slog.Logger
+	// logger for worker stderr output
+	stderrLog *slog.Logger
 	// manages worker states and TTLs
 	ww *workerWatcher.WorkerWatcher
 	// dynamic allocator
@@ -99,12 +101,12 @@ func NewPool(ctx context.Context, cmd pool.Command, factory pool.Factory, cfg *p
 		<-p.stopCh
 		allocCancel()
 	}()
-	p.allocator = pool.NewPoolAllocator(allocCtx, p.cfg.AllocateTimeout, p.cfg.MaxJobs, factory, cmd, p.cfg.Command, p.log)
+	p.allocator = pool.NewPoolAllocator(allocCtx, p.cfg.AllocateTimeout, p.cfg.MaxJobs, factory, cmd, p.cfg.Command, p.log, worker.WithStderrLog(p.stderrLog))
 	// set up workers' watcher
 	p.ww = workerWatcher.NewSyncWorkerWatcher(p.allocator, p.log, p.cfg.NumWorkers, p.cfg.AllocateTimeout)
 
 	// the initial allocation stays cancelable through the caller's context
-	initAllocator := pool.NewPoolAllocator(ctx, p.cfg.AllocateTimeout, p.cfg.MaxJobs, factory, cmd, p.cfg.Command, p.log)
+	initAllocator := pool.NewPoolAllocator(ctx, p.cfg.AllocateTimeout, p.cfg.MaxJobs, factory, cmd, p.cfg.Command, p.log, worker.WithStderrLog(p.stderrLog))
 	// allocate the requested number of workers
 	workers, err := pool.AllocateParallel(p.cfg.NumWorkers, initAllocator)
 	if err != nil {

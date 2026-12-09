@@ -23,12 +23,16 @@ type Factory interface {
 }
 
 // NewPoolAllocator initializes allocator of the workers.
-func NewPoolAllocator(ctx context.Context, timeout time.Duration, maxExecs uint64, factory Factory, cmd Command, command []string, log *slog.Logger) func() (*worker.Process, error) {
+func NewPoolAllocator(ctx context.Context, timeout time.Duration, maxExecs uint64, factory Factory, cmd Command, command []string, log *slog.Logger, opts ...worker.Options) func() (*worker.Process, error) {
+	workerOpts := make([]worker.Options, 0, 2+len(opts))
+	workerOpts = append(workerOpts, worker.WithLog(log), worker.WithMaxExecs(maxExecs))
+	workerOpts = append(workerOpts, opts...)
+
 	return func() (*worker.Process, error) {
 		ctxT, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 
-		w, err := factory.SpawnWorkerWithContext(ctxT, cmd(command), worker.WithLog(log), worker.WithMaxExecs(maxExecs))
+		w, err := factory.SpawnWorkerWithContext(ctxT, cmd(command), workerOpts...)
 		if err != nil {
 			// context deadline
 			if errors.Is(errors.TimeOut, err) {
