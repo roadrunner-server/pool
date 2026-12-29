@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1 (2026-12-29)
+
+### 🎯 Core
+
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/events` to `v1.1.1` and align Go toolchain settings.
+
 ## 2.1.0 (2026-12-09)
 
 ### 🎯 Core
