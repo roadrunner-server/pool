@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/roadrunner-server/pool/compare/v2.1.0...v2.1.1) (2026-12-29)
+
+
+### Miscellaneous Chores
+
+* **deps:** update events to v1.1.1 ([73206ed](https://github.com/roadrunner-server/pool/commit/73206ed1b8f6abf73bf8eed7b8d5c5830b6c7049))
+
 ## 2.1.0 (2026-12-09)
 
 ### 🎯 Core
